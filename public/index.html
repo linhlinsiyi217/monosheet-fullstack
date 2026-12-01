@@ -1,0 +1,1687 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>墨白表格 · MonoSheet</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    :root {
+      --bg-canvas: #F3F3F5;
+      --bg-card: #FFFFFF;
+      --bg-subtle: #F7F7F9;
+      --bg-track: #E9E9EC;
+      --bg-pill-btn: #E6E6EA;
+      --bg-dock: rgba(255, 255, 255, 0.92);
+      --bg-dock-active: #111111;
+      --text-dock-active: #FFFFFF;
+      --text-primary: #111111;
+      --text-secondary: #6E6E73;
+      --text-muted: #9A9AA0;
+      --border-hairline: rgba(0, 0, 0, 0.07);
+      --grid-line: rgba(0, 0, 0, 0.08);
+      --shadow-card: 0 2px 14px rgba(0, 0, 0, 0.035);
+      --shadow-dock: 0 8px 28px rgba(0, 0, 0, 0.10);
+      --accent-solid: #111111;
+      --accent-solid-text: #FFFFFF;
+      --thumb-size: 64px;
+    }
+
+    [data-theme="dark"] {
+      --bg-canvas: #0D0D0F;
+      --bg-card: #18181B;
+      --bg-subtle: #222226;
+      --bg-track: #26262B;
+      --bg-pill-btn: #27272C;
+      --bg-dock: rgba(28, 28, 32, 0.92);
+      --bg-dock-active: #FFFFFF;
+      --text-dock-active: #111111;
+      --text-primary: #F4F4F5;
+      --text-secondary: #A1A1AA;
+      --text-muted: #71717A;
+      --border-hairline: rgba(255, 255, 255, 0.09);
+      --grid-line: rgba(255, 255, 255, 0.09);
+      --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.35);
+      --shadow-dock: 0 10px 34px rgba(0, 0, 0, 0.55);
+      --accent-solid: #FFFFFF;
+      --accent-solid-text: #111111;
+    }
+
+    [data-thumb="large"] { --thumb-size: 88px; }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      transition: background-color 0.22s ease, color 0.22s ease;
+      min-height: 100vh;
+    }
+
+    .spring-btn {
+      transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.18s ease, opacity 0.15s ease;
+    }
+    .spring-btn:active {
+      transform: scale(0.92);
+      transition-duration: 0.07s;
+    }
+
+    .mono-card {
+      background-color: var(--bg-card);
+      border-radius: 22px;
+      padding: 18px;
+      border: 1px solid var(--border-hairline);
+      box-shadow: var(--shadow-card);
+      transition: background-color 0.22s ease, border-color 0.22s ease;
+    }
+
+    .mono-subtle {
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-hairline);
+    }
+
+    .mono-pill-btn {
+      background-color: var(--bg-pill-btn);
+      color: var(--text-primary);
+    }
+
+    .mono-solid-btn {
+      background-color: var(--accent-solid);
+      color: var(--accent-solid-text);
+    }
+
+    .seg-track {
+      background-color: var(--bg-track);
+      border-radius: 999px;
+      padding: 4px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .seg-item {
+      flex: 1;
+      text-align: center;
+      padding: 8px 10px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: background-color 0.2s ease, color 0.2s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+      user-select: none;
+    }
+    .seg-item:active { transform: scale(0.94); }
+    .seg-item.active {
+      background-color: var(--bg-card);
+      color: var(--text-primary);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+      font-weight: 600;
+    }
+
+    .floating-dock {
+      background-color: var(--bg-dock);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--border-hairline);
+      box-shadow: var(--shadow-dock);
+      border-radius: 999px;
+    }
+
+    .dock-item {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      padding: 8px 10px;
+      border-radius: 999px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      position: relative;
+      user-select: none;
+      transition: background-color 0.18s ease, color 0.18s ease, transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .dock-item:active { transform: scale(0.92); transition-duration: 0.06s; }
+    .dock-item.active {
+      background-color: var(--bg-dock-active);
+      color: var(--text-dock-active);
+    }
+
+    .sheet-tab {
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      cursor: pointer;
+      white-space: nowrap;
+      border-bottom: 2px solid transparent;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+    .sheet-tab.active {
+      color: var(--text-primary);
+      font-weight: 600;
+      border-bottom-color: var(--accent-solid);
+    }
+
+    .tag-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 500;
+      background-color: var(--bg-subtle);
+      color: var(--text-primary);
+      border: 1px solid var(--border-hairline);
+      white-space: nowrap;
+      cursor: pointer;
+      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.15s ease;
+    }
+    .tag-pill:active { transform: scale(0.92); }
+    .tag-pill.active {
+      background-color: var(--accent-solid);
+      color: var(--accent-solid-text);
+      border-color: transparent;
+    }
+
+    .sheet-table {
+      width: max-content;
+      min-width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+    .sheet-table th, .sheet-table td {
+      border: 1px solid var(--grid-line);
+      padding: 8px 10px;
+      vertical-align: middle;
+    }
+    .sheet-table thead th {
+      background-color: var(--bg-subtle);
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 11px;
+      text-align: center;
+      user-select: none;
+    }
+    .sheet-table .row-num-cell {
+      background-color: var(--bg-subtle);
+      color: var(--text-muted);
+      font-size: 11px;
+      text-align: center;
+      width: 38px;
+      min-width: 38px;
+      user-select: none;
+    }
+    .img-cell { width: calc(var(--thumb-size) + 22px); min-width: calc(var(--thumb-size) + 22px); text-align: center; }
+    .img-thumb-box {
+      width: var(--thumb-size); height: var(--thumb-size);
+      min-width: var(--thumb-size); min-height: var(--thumb-size);
+      border-radius: 10px; object-fit: cover; display: block; margin: 0 auto;
+      border: 1px solid var(--border-hairline); cursor: pointer;
+    }
+    .text-cell { min-width: 165px; max-width: 240px; }
+    .num-cell { min-width: 56px; width: 56px; text-align: center; }
+    .type-cell { min-width: 96px; text-align: center; }
+    .cell-selected { outline: 2px solid #2563EB; outline-offset: -2px; }
+
+    .no-copy-zone { user-select: none !important; -webkit-user-select: none !important; }
+
+    .watermark-layer {
+      pointer-events: none; position: fixed; inset: 0; z-index: 30; overflow: hidden; opacity: 0.055;
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 60px; padding: 40px;
+      transform: rotate(-18deg) scale(1.2);
+    }
+    [contenteditable="true"]:focus { outline: none; }
+
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #FFFFFF !important; color: #111111 !important; }
+      .mono-card { box-shadow: none !important; border: none !important; padding: 0 !important; }
+    }
+  </style>
+</head>
+<body class="antialiased pb-28">
+  <div id="watermarkOverlay" class="watermark-layer hidden no-print"></div>
+
+  <!-- AUTH SCREEN -->
+  <div id="authScreen" class="min-h-screen flex items-center justify-center p-4">
+    <div class="mono-card w-full max-w-md space-y-5">
+      <div class="text-center space-y-2">
+        <div class="w-12 h-12 rounded-2xl mx-auto flex items-center justify-center" style="background-color: var(--accent-solid); color: var(--accent-solid-text);">
+          <i data-lucide="table-2" class="w-6 h-6"></i>
+        </div>
+        <h1 class="text-[20px] font-bold tracking-tight">墨白表格 · MonoSheet</h1>
+        <p class="text-[12px]" style="color: var(--text-secondary);">使用 QQ 邮箱注册并登录，管理你的 AI 词库与图文表格</p>
+      </div>
+
+      <div class="seg-track" id="authModeTrack">
+        <div class="seg-item active" data-auth-mode="login">登录账号</div>
+        <div class="seg-item" data-auth-mode="register">QQ 邮箱注册</div>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-[12px] font-medium mb-1" style="color: var(--text-secondary);">QQ 邮箱 <span class="text-red-500">*</span></label>
+          <input id="authEmailInput" type="email" placeholder="例如：123456789@qq.com" class="w-full px-3.5 py-2.5 rounded-xl text-[14px] mono-subtle focus:outline-none" />
+        </div>
+
+        <div id="authCodeWrap" class="hidden space-y-1">
+          <label class="block text-[12px] font-medium" style="color: var(--text-secondary);">邮箱验证码 <span class="text-red-500">*</span></label>
+          <div class="flex gap-2">
+            <input id="authCodeInput" type="text" inputmode="numeric" maxlength="6" placeholder="6 位验证码" class="flex-1 px-3.5 py-2.5 rounded-xl text-[14px] mono-subtle focus:outline-none" />
+            <button id="btnSendCode" class="spring-btn mono-pill-btn px-3.5 py-2.5 rounded-xl text-[12px] font-semibold shrink-0">获取验证码</button>
+          </div>
+          <p id="demoCodeHint" class="hidden text-[11px] px-2.5 py-1.5 rounded-lg mono-subtle" style="color: var(--text-secondary);"></p>
+        </div>
+
+        <div id="authNickWrap" class="hidden">
+          <label class="block text-[12px] font-medium mb-1" style="color: var(--text-secondary);">您的昵称</label>
+          <input id="authNickInput" type="text" placeholder="例如：林设计师" class="w-full px-3.5 py-2.5 rounded-xl text-[14px] mono-subtle focus:outline-none" />
+        </div>
+
+        <div>
+          <label class="block text-[12px] font-medium mb-1" style="color: var(--text-secondary);">登录密码 <span class="text-red-500">*</span></label>
+          <input id="authPwdInput" type="password" placeholder="请输入 6 位以上密码" class="w-full px-3.5 py-2.5 rounded-xl text-[14px] mono-subtle focus:outline-none" />
+        </div>
+
+        <button id="btnAuthSubmit" class="spring-btn w-full mono-solid-btn py-2.5 rounded-full text-[14px] font-semibold">登录进入</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN APP SHELL -->
+  <div id="appShell" class="hidden">
+    <main class="max-w-3xl mx-auto px-3 pt-3 space-y-3">
+
+      <!-- VIEW 1: FILE LIST HOME -->
+      <section id="tab-files" class="space-y-3">
+        <div class="flex items-center justify-between px-1 pt-1">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span id="homeAvatarBadge" class="w-9 h-9 rounded-full flex items-center justify-center text-[14px] font-bold shrink-0" style="background-color: var(--accent-solid); color: var(--accent-solid-text);">Q</span>
+            <span id="homeUserNick" class="text-[17px] font-bold truncate">我的工作台</span>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button id="btnOpenShareCodeModal" class="spring-btn mono-pill-btn px-3 py-1.5 rounded-full text-[12px] font-medium">输入分享码</button>
+            <button id="btnCreateNewFileHome" class="spring-btn mono-solid-btn px-3.5 py-1.5 rounded-full text-[12px] font-semibold flex items-center gap-1">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> 新建表格
+            </button>
+          </div>
+        </div>
+
+        <div class="mono-card !py-2 !px-3.5 flex items-center gap-2">
+          <i data-lucide="search" class="w-4 h-4 shrink-0" style="color: var(--text-muted);"></i>
+          <input id="fileSearchInput" type="text" placeholder="搜索文件名或创建人..." class="w-full bg-transparent text-[13px] focus:outline-none" />
+        </div>
+
+        <div class="mono-card !p-0 overflow-hidden">
+          <div class="flex items-center gap-4 px-4 pt-3 border-b overflow-x-auto" style="border-color: var(--border-hairline);" id="fileScopeTabs">
+            <button class="sheet-tab active" data-scope="all">全部</button>
+            <button class="sheet-tab" data-scope="mine">我创建的</button>
+            <button class="sheet-tab" data-scope="admin">我管理的</button>
+            <button class="sheet-tab" data-scope="viewer">我查看的</button>
+          </div>
+          <div id="homeFileListContainer" class="divide-y" style="border-color: var(--border-hairline);"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: SPREADSHEET DETAIL VIEW -->
+      <section id="tab-sheet" class="hidden space-y-2.5">
+        <div class="flex items-center justify-between gap-2 px-1">
+          <button id="btnBackToFiles" class="spring-btn mono-pill-btn w-9 h-9 rounded-full flex items-center justify-center shrink-0" title="返回文件列表">
+            <i data-lucide="chevron-left" class="w-5 h-5"></i>
+          </button>
+          <div class="flex flex-col items-center min-w-0 flex-1">
+            <input id="docTitleInput" type="text" class="w-full text-center bg-transparent text-[15px] font-semibold truncate focus:outline-none" value="词库表格" />
+            <span id="headerRoleText" class="text-[11px]" style="color: var(--text-secondary);">主人 · 完整权限</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btnQuickShare" class="spring-btn mono-pill-btn w-9 h-9 rounded-full flex items-center justify-center" title="分享与权限">
+              <i data-lucide="share-2" class="w-4 h-4"></i>
+            </button>
+            <button id="btnAddRowTop" class="spring-btn mono-pill-btn w-9 h-9 rounded-full flex items-center justify-center" title="添加一行">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <div id="visitorGateCard" class="hidden mono-card text-center py-8 px-5 space-y-5">
+          <div class="w-14 h-14 rounded-2xl mx-auto flex items-center justify-center" style="background-color: var(--accent-solid); color: var(--accent-solid-text);">
+            <i data-lucide="lock" class="w-6 h-6"></i>
+          </div>
+          <div class="space-y-1.5">
+            <h2 class="text-[18px] font-semibold">需要主人审核后才可查看此表格</h2>
+            <p class="text-[13px] max-w-sm mx-auto" style="color: var(--text-secondary);">请提交您的 QQ 号码向表格主人发起查看申请。</p>
+          </div>
+          <div class="max-w-xs mx-auto space-y-3 text-left">
+            <input id="inputApplyQQ" type="text" inputmode="numeric" placeholder="请输入您的 QQ 号码（必填）" class="w-full px-3.5 py-2.5 rounded-xl text-[14px] mono-subtle focus:outline-none" />
+            <input id="inputApplyNote" type="text" placeholder="备注说明（选填）" class="w-full px-3.5 py-2.5 rounded-xl text-[13px] mono-subtle focus:outline-none" />
+            <button id="btnSubmitQQApply" class="spring-btn w-full mono-solid-btn py-2.5 rounded-full text-[14px] font-medium">提交 QQ 号申请查看</button>
+          </div>
+          <div id="applyStatusBox" class="hidden max-w-xs mx-auto mono-subtle rounded-2xl p-3.5 text-[12px]" style="color: var(--text-secondary);"></div>
+        </div>
+
+        <div id="docCanvasCard" class="mono-card !p-0 overflow-hidden">
+          <div class="px-3 pt-2 pb-2 border-b space-y-2 no-print" style="border-color: var(--border-hairline);">
+            <div class="flex items-center justify-between gap-2">
+              <div id="sheetTabsBar" class="flex items-center gap-1 overflow-x-auto"></div>
+              <button id="btnAddSheet" class="spring-btn mono-pill-btn px-2.5 py-1 rounded-full text-[11px] font-medium shrink-0">+ 工作表</button>
+            </div>
+            <div class="flex items-center gap-2">
+              <div class="flex-1 flex items-center gap-1.5 px-3 py-1.5 rounded-full mono-subtle">
+                <i data-lucide="search" class="w-3.5 h-3.5 shrink-0" style="color: var(--text-muted);"></i>
+                <input id="tableSearchInput" type="text" placeholder="搜序号（如 7）、关键词或标签..." class="w-full bg-transparent text-[12px] focus:outline-none" />
+                <button id="btnClearSearch" class="hidden spring-btn text-[11px] px-1.5 rounded-full mono-pill-btn">清除</button>
+              </div>
+              <select id="tableTypeFilter" class="px-2.5 py-1.5 rounded-full text-[12px] mono-subtle focus:outline-none">
+                <option value="all">全部标签</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="visitorCopyBar" class="hidden px-3 py-2 border-b flex items-center justify-between gap-2 text-[11.5px] no-print" style="border-color: var(--border-hairline); background-color: var(--bg-subtle); color: var(--text-secondary);">
+            <span>点按或长按任意文字单元格即可复制</span>
+            <button id="btnCopyAllText" class="spring-btn mono-solid-btn px-3 py-1 rounded-full text-[11px] font-medium shrink-0">复制全表</button>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="sheet-table" id="spreadsheetTable">
+              <thead id="sheetThead"></thead>
+              <tbody id="sheetTbody"></tbody>
+            </table>
+          </div>
+          <div id="sheetEmptySearch" class="hidden py-10 text-center text-[13px]" style="color: var(--text-muted);">没有找到匹配的序号或内容</div>
+          <input id="cellImgInput" type="file" accept="image/*" class="hidden" />
+        </div>
+      </section>
+
+      <!-- VIEW 3: SHARE, ADMINS & QQ APPROVALS -->
+      <section id="tab-share" class="hidden space-y-4">
+        <div id="shareLockedNotice" class="hidden mono-card text-center py-8 space-y-3">
+          <div class="w-12 h-12 rounded-2xl mx-auto flex items-center justify-center mono-subtle">
+            <i data-lucide="shield-alert" class="w-5 h-5"></i>
+          </div>
+          <h3 class="text-[16px] font-semibold">仅表格主人可管理分享与管理员</h3>
+          <p id="shareLockedDesc" class="text-[13px] max-w-sm mx-auto" style="color: var(--text-secondary);">管理员仅可修改表格文字与图片，不可建立管理员或对外分享。</p>
+        </div>
+
+        <div id="shareOwnerPanel" class="space-y-4">
+          <div class="mono-card space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-[16px] font-semibold">分享与访客权限</h2>
+                <p class="text-[12px] mt-0.5" style="color: var(--text-secondary);">当前文件：<span id="shareDocNameLabel" class="font-medium"></span></p>
+              </div>
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-medium mono-subtle">仅主人可设</span>
+            </div>
+
+            <div class="space-y-1.5">
+              <label class="text-[12px] font-medium" style="color: var(--text-secondary);">分享默认权限</label>
+              <div class="seg-track" id="permPresetTrack">
+                <div class="seg-item" data-perm="view_no_copy">仅看 · 禁复制</div>
+                <div class="seg-item" data-perm="view_copy">可复制 · 不可改</div>
+                <div class="seg-item" data-perm="edit">可修改</div>
+              </div>
+            </div>
+
+            <div class="space-y-2.5 pt-1">
+              <div class="flex items-center justify-between p-3 rounded-2xl mono-subtle">
+                <div>
+                  <p class="text-[13px] font-medium">访客需上传 QQ 号申请通过</p>
+                  <p class="text-[11px]" style="color: var(--text-secondary);">提交 QQ 号并经您同意才可查看</p>
+                </div>
+                <button id="toggleRequireQQ" class="spring-btn w-11 h-6 rounded-full p-0.5 transition-colors relative">
+                  <span class="block w-5 h-5 rounded-full bg-white transition-transform translate-x-5"></span>
+                </button>
+              </div>
+              <div class="flex items-center justify-between p-3 rounded-2xl mono-subtle">
+                <div>
+                  <p class="text-[13px] font-medium">防截屏/防复制水印</p>
+                  <p class="text-[11px]" style="color: var(--text-secondary);">在访客页面叠加其 QQ 号浅色水印</p>
+                </div>
+                <button id="toggleWatermark" class="spring-btn w-11 h-6 rounded-full p-0.5 transition-colors relative">
+                  <span class="block w-5 h-5 rounded-full bg-white transition-transform translate-x-5"></span>
+                </button>
+              </div>
+            </div>
+
+            <div class="p-3 rounded-2xl mono-subtle flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-[11px]" style="color: var(--text-muted);">分享码 / 链接</p>
+                <p id="shareLinkText" class="text-[12px] font-mono truncate">file-1</p>
+              </div>
+              <button id="btnCopyShareLink" class="spring-btn mono-solid-btn px-3.5 py-1.5 rounded-full text-[12px] font-medium shrink-0">复制分享码</button>
+            </div>
+          </div>
+
+          <div class="mono-card space-y-3.5">
+            <div>
+              <h2 class="text-[16px] font-semibold">管理员设置</h2>
+              <p class="text-[12px] mt-0.5" style="color: var(--text-secondary);">管理员可修改表格文字和图片，不可添加管理员或对外分享</p>
+            </div>
+            <div class="flex gap-2">
+              <input id="inputAdminQQ" type="text" inputmode="numeric" placeholder="管理员 QQ 号" class="flex-1 px-3.5 py-2 rounded-full text-[13px] mono-subtle focus:outline-none" />
+              <input id="inputAdminName" type="text" placeholder="昵称" class="w-24 px-3.5 py-2 rounded-full text-[13px] mono-subtle focus:outline-none" />
+              <button id="btnAddAdmin" class="spring-btn mono-solid-btn px-4 py-2 rounded-full text-[13px] font-medium shrink-0">任命</button>
+            </div>
+            <div id="adminListContainer" class="space-y-2"></div>
+          </div>
+
+          <div class="mono-card space-y-3.5">
+            <div class="flex items-center justify-between">
+              <h2 class="text-[16px] font-semibold">QQ 访问申请审核</h2>
+              <span id="pendingCountBadge" class="px-2.5 py-0.5 rounded-full text-[12px] font-semibold" style="background-color: var(--accent-solid); color: var(--accent-solid-text);">0</span>
+            </div>
+            <div id="qqRequestsContainer" class="space-y-2.5"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: SCREENSHOT OCR & EXPORT -->
+      <section id="tab-ocr" class="hidden space-y-4">
+        <div class="mono-card space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-[16px] font-semibold">截图识别文字 (OCR)</h2>
+              <p class="text-[12px] mt-0.5" style="color: var(--text-secondary);">上传或粘贴截图，提取文字并填入当前表格</p>
+            </div>
+            <button id="btnLoadSampleOcr" class="spring-btn mono-pill-btn px-3 py-1.5 rounded-full text-[12px] font-medium">示例截图</button>
+          </div>
+
+          <div id="ocrDropZone" class="rounded-2xl border-2 border-dashed p-5 text-center cursor-pointer transition hover:opacity-80" style="border-color: var(--border-hairline); background-color: var(--bg-subtle);">
+            <input id="ocrFileInput" type="file" accept="image/*" class="hidden" />
+            <div id="ocrPreviewWrap" class="hidden space-y-3">
+              <img id="ocrPreviewImg" src="" alt="待识别截图" class="max-h-52 mx-auto rounded-xl object-contain border" style="border-color: var(--border-hairline);" />
+              <div class="flex items-center justify-center gap-2">
+                <button id="btnRunOcr" class="spring-btn mono-solid-btn px-4 py-2 rounded-full text-[13px] font-medium">开始识别文字</button>
+                <button id="btnReuploadOcr" class="spring-btn mono-pill-btn px-3.5 py-2 rounded-full text-[13px] font-medium">换一张</button>
+              </div>
+            </div>
+            <div id="ocrEmptyPrompt" class="py-4 space-y-2">
+              <div class="w-11 h-11 rounded-2xl mx-auto flex items-center justify-center mono-card !p-0">
+                <i data-lucide="scan-text" class="w-5 h-5"></i>
+              </div>
+              <p class="text-[13px] font-medium">点击上传截图，或直接按 Ctrl+V 粘贴截图</p>
+            </div>
+          </div>
+
+          <div id="ocrProgressWrap" class="hidden space-y-1.5">
+            <div class="flex justify-between text-[12px]" style="color: var(--text-secondary);">
+              <span id="ocrStatusLabel">正在识别图片文字...</span>
+              <span id="ocrProgressPct">0%</span>
+            </div>
+            <div class="w-full h-1.5 rounded-full overflow-hidden" style="background-color: var(--bg-track);">
+              <div id="ocrProgressBar" class="h-full rounded-full transition-all duration-200" style="width: 0%; background-color: var(--accent-solid);"></div>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <textarea id="ocrResultText" rows="4" placeholder="识别出的文字将显示在这里..." class="w-full p-3.5 rounded-2xl text-[13px] leading-relaxed mono-subtle focus:outline-none"></textarea>
+            <div class="flex flex-wrap gap-2">
+              <button id="btnInsertOcrToDoc" class="spring-btn mono-solid-btn px-4 py-2 rounded-full text-[13px] font-medium">作为新行填入当前表格</button>
+              <button id="btnCopyOcrText" class="spring-btn mono-pill-btn px-4 py-2 rounded-full text-[13px] font-medium">复制结果</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="mono-card space-y-3.5">
+          <h2 class="text-[16px] font-semibold">导出当前表格</h2>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button id="btnExportCsv" class="spring-btn mono-subtle p-3.5 rounded-2xl text-left space-y-1">
+              <span class="text-[13px] font-semibold block">Excel / CSV (.csv)</span>
+              <span class="text-[11px]" style="color: var(--text-secondary);">通用表格文件</span>
+            </button>
+            <button id="btnExportHtml" class="spring-btn mono-subtle p-3.5 rounded-2xl text-left space-y-1">
+              <span class="text-[13px] font-semibold block">HTML 图文表格</span>
+              <span class="text-[11px]" style="color: var(--text-secondary);">保留图片与排版</span>
+            </button>
+            <button id="btnExportTxt" class="spring-btn mono-subtle p-3.5 rounded-2xl text-left space-y-1">
+              <span class="text-[13px] font-semibold block">纯文本 (.txt)</span>
+              <span class="text-[11px]" style="color: var(--text-secondary);">导出文字清单</span>
+            </button>
+            <button id="btnExportPrint" class="spring-btn mono-subtle p-3.5 rounded-2xl text-left space-y-1">
+              <span class="text-[13px] font-semibold block">打印 / 存为 PDF</span>
+              <span class="text-[11px]" style="color: var(--text-secondary);">系统打印 PDF</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 5: SETTINGS (丰富实用的设置中心) -->
+      <section id="tab-settings" class="hidden space-y-4">
+        <!-- 1. 账号与昵称修改 -->
+        <div class="mono-card space-y-3">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <span id="userAvatarBadge" class="w-11 h-11 rounded-full flex items-center justify-center text-[15px] font-bold shrink-0" style="background-color: var(--accent-solid); color: var(--accent-solid-text);">Q</span>
+              <div class="min-w-0">
+                <p id="userDisplayNick" class="text-[14px] font-semibold truncate">已登录用户</p>
+                <p id="userDisplayEmail" class="text-[12px] truncate" style="color: var(--text-secondary);">123456@qq.com</p>
+              </div>
+            </div>
+            <button id="btnLogout" class="spring-btn mono-pill-btn px-3.5 py-1.5 rounded-full text-[12px] font-medium shrink-0">退出登录</button>
+          </div>
+          <div class="flex gap-2 pt-2 border-t" style="border-color: var(--border-hairline);">
+            <input id="inputEditNick" type="text" placeholder="修改我的显示昵称..." class="flex-1 px-3.5 py-2 rounded-full text-[12.5px] mono-subtle focus:outline-none" />
+            <button id="btnSaveNick" class="spring-btn mono-solid-btn px-4 py-2 rounded-full text-[12px] font-medium shrink-0">保存昵称</button>
+          </div>
+        </div>
+
+        <!-- 2. 外观模式：日间 / 夜间 -->
+        <div class="mono-card space-y-3">
+          <label class="block text-[13px] font-semibold">外观模式</label>
+          <div class="seg-track" id="themeSegTrack">
+            <div class="seg-item" data-theme-val="light">日间模式</div>
+            <div class="seg-item" data-theme-val="dark">夜间模式</div>
+          </div>
+        </div>
+
+        <!-- 3. 表格缩略图大小 -->
+        <div class="mono-card space-y-3">
+          <label class="block text-[13px] font-semibold">表格缩略图大小</label>
+          <div class="seg-track" id="thumbSizeTrack">
+            <div class="seg-item" data-thumb="normal">标准方块 (64px)</div>
+            <div class="seg-item" data-thumb="large">大图预览 (88px)</div>
+          </div>
+        </div>
+
+        <!-- 4. 我的写词标签库管理 -->
+        <div class="mono-card space-y-3">
+          <div>
+            <h2 class="text-[14px] font-semibold">我的写词标签库</h2>
+            <p class="text-[11.5px] mt-0.5" style="color: var(--text-secondary);">管理常用的 AI 跑图分类标签，点击自定义标签右侧 × 可删除</p>
+          </div>
+          <div id="settingsTagList" class="flex flex-wrap gap-1.5"></div>
+          <div class="flex gap-2">
+            <input id="inputSettingsNewTag" type="text" placeholder="新增常用标签（如 兽耳、古风...）" class="flex-1 px-3.5 py-2 rounded-full text-[12.5px] mono-subtle focus:outline-none" />
+            <button id="btnSettingsAddTag" class="spring-btn mono-solid-btn px-4 py-2 rounded-full text-[12px] font-medium shrink-0">添加</button>
+          </div>
+        </div>
+
+        <!-- 5. 数据统计与备份恢复 -->
+        <div class="mono-card space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-[14px] font-semibold">数据统计与备份</h2>
+              <p id="storageStatsText" class="text-[11.5px] mt-0.5" style="color: var(--text-secondary);">共 0 个表格 · 0 条词条</p>
+            </div>
+          </div>
+          <div class="flex gap-2">
+            <button id="btnBackupExport" class="spring-btn flex-1 mono-solid-btn py-2.5 rounded-full text-[12px] font-medium">导出全量备份 (.json)</button>
+            <button id="btnBackupImport" class="spring-btn flex-1 mono-pill-btn py-2.5 rounded-full text-[12px] font-medium">恢复备份文件</button>
+            <input id="backupFileInput" type="file" accept=".json,application/json" class="hidden" />
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Floating Dock Bar -->
+    <nav class="fixed bottom-4 left-0 right-0 z-50 px-4 pointer-events-none no-print">
+      <div id="floatingDock" class="floating-dock max-w-md mx-auto p-1.5 flex items-center justify-between pointer-events-auto">
+        <button class="dock-item active" data-tab="files">
+          <i data-lucide="folder" class="w-4 h-4"></i>
+          <span class="text-[10px] font-medium">文件</span>
+        </button>
+        <button class="dock-item" data-tab="share">
+          <i data-lucide="shield" class="w-4 h-4"></i>
+          <span class="text-[10px] font-medium">权限</span>
+          <span id="dockPendingDot" class="hidden absolute top-1.5 right-3 w-2 h-2 rounded-full bg-red-500"></span>
+        </button>
+        <button class="dock-item" data-tab="ocr">
+          <i data-lucide="scan-text" class="w-4 h-4"></i>
+          <span class="text-[10px] font-medium">识字导出</span>
+        </button>
+        <button class="dock-item" data-tab="settings">
+          <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+          <span class="text-[10px] font-medium">设置</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- Tag Picker Modal -->
+  <div id="tagPickerModal" class="hidden fixed inset-0 z-[75] flex items-end sm:items-center justify-center p-4 bg-black/50 backdrop-blur-sm no-print">
+    <div class="mono-card max-w-md w-full space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-[16px] font-semibold">选择写词类型标签</h3>
+        <button id="btnCloseTagModal" class="spring-btn mono-pill-btn w-8 h-8 rounded-full flex items-center justify-center">✕</button>
+      </div>
+      <div id="presetTagsContainer" class="flex flex-wrap gap-2"></div>
+      <div class="flex gap-2 pt-2 border-t" style="border-color: var(--border-hairline);">
+        <input id="inputCustomTag" type="text" placeholder="自定义标签（如 BLL、NovelAI...）" class="flex-1 px-3.5 py-2 rounded-full text-[13px] mono-subtle focus:outline-none" />
+        <button id="btnAddCustomTag" class="spring-btn mono-solid-btn px-4 py-2 rounded-full text-[12px] font-medium shrink-0">添加并选中</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Share Code Join Modal -->
+  <div id="joinShareModal" class="hidden fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm no-print">
+    <div class="mono-card max-w-sm w-full space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-[16px] font-semibold">通过分享码查看他人表格</h3>
+        <button id="btnCloseJoinModal" class="spring-btn mono-pill-btn w-8 h-8 rounded-full flex items-center justify-center">✕</button>
+      </div>
+      <input id="inputShareCodeJoin" type="text" placeholder="输入对方发给您的分享码或文件 ID" class="w-full px-3.5 py-2.5 rounded-xl text-[13px] mono-subtle focus:outline-none" />
+      <button id="btnConfirmJoinShare" class="spring-btn w-full mono-solid-btn py-2.5 rounded-full text-[13px] font-medium">打开表格</button>
+    </div>
+  </div>
+
+  <!-- Image Lightbox Modal -->
+  <div id="imgLightbox" class="hidden fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm no-print">
+    <div class="mono-card max-w-md w-full space-y-3 text-center">
+      <img id="lightboxImg" src="" alt="预览大图" class="max-h-[60vh] mx-auto rounded-xl object-contain" />
+      <div class="flex items-center justify-center gap-2">
+        <button id="btnLightboxReplace" class="spring-btn mono-solid-btn px-4 py-1.5 rounded-full text-[12px] font-medium">更换此图</button>
+        <button id="btnLightboxClose" class="spring-btn mono-pill-btn px-4 py-1.5 rounded-full text-[12px] font-medium">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastEl" class="fixed top-16 left-1/2 -translate-x-1/2 z-[80] px-4 py-2 rounded-full text-[12px] font-medium shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 no-print" style="background-color: var(--accent-solid); color: var(--accent-solid-text);"></div>
+
+  <script>
+    /* ==================== 后端 API 层（JWT 鉴权） ==================== */
+    const TOKEN_KEY = 'monosheet_token_v8';
+    const PREFS_KEY = 'monosheet_prefs_v8';
+    const JOINED_KEY = 'monosheet_joined_v8';
+    let authToken = '';
+
+    async function apiFetch(path, options = {}) {
+      const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+      if (authToken) headers.Authorization = 'Bearer ' + authToken;
+      const resp = await fetch(path, { ...options, headers });
+      let body = {};
+      try { body = await resp.json(); } catch (e) {}
+      if (!resp.ok) throw new Error(body.error || ('请求失败 (' + resp.status + ')'));
+      return body;
+    }
+    function readJoined() {
+      try { const a = JSON.parse(localStorage.getItem(JOINED_KEY) || '[]'); return Array.isArray(a) ? a : []; }
+      catch (e) { return []; }
+    }
+    function addJoined(id) {
+      const a = readJoined().filter(x => x !== id);
+      a.unshift(id);
+      localStorage.setItem(JOINED_KEY, JSON.stringify(a.slice(0, 50)));
+    }
+
+    const API = {
+      health: () => apiFetch('/api/health'),
+      sendCode: email => apiFetch('/api/auth/send-code', { method: 'POST', body: JSON.stringify({ email }) }),
+      register: p => apiFetch('/api/auth/register', { method: 'POST', body: JSON.stringify(p) }),
+      login: p => apiFetch('/api/auth/login', { method: 'POST', body: JSON.stringify(p) }),
+      me: () => apiFetch('/api/auth/me'),
+      updateNick: nick => apiFetch('/api/users/me', { method: 'PATCH', body: JSON.stringify({ nick }) }),
+      listDocs: () => apiFetch('/api/docs'),
+      createDoc: doc => apiFetch('/api/docs', { method: 'POST', body: JSON.stringify(doc) }),
+      updateDoc: (id, doc) => apiFetch('/api/docs/' + encodeURIComponent(id), { method: 'PUT', body: JSON.stringify(doc) }),
+      openDoc: code => apiFetch('/api/docs/' + encodeURIComponent(code)),
+      applyDoc: (id, p) => apiFetch('/api/docs/' + encodeURIComponent(id) + '/apply', { method: 'POST', body: JSON.stringify(p) }),
+      reviewRequest: (id, rid, act) => apiFetch('/api/docs/' + encodeURIComponent(id) + '/requests/' + encodeURIComponent(rid), { method: 'POST', body: JSON.stringify({ act }) }),
+      signUpload: name => apiFetch('/api/uploads/sign', { method: 'POST', body: JSON.stringify({ name }) })
+    };
+
+    /**
+     * 图片上传：生产走 Supabase Storage 签名直传（PUT 二进制到 Storage，
+     * 不经过 Serverless 请求体，因此不受 Vercel 4.5MB 限制），返回公网 URL。
+     * 本地开发模式回退为 data URI，便于无凭证自测。
+     */
+    async function uploadImage(file) {
+      const sign = await API.signUpload(file.name || 'image.png');
+      if (sign.mode === 'dev') {
+        const dataUrl = await new Promise((resolve, reject) => {
+          const r = new FileReader();
+          r.onload = ev => resolve(ev.target.result);
+          r.onerror = reject;
+          r.readAsDataURL(file);
+        });
+        const out = await apiFetch('/api/uploads/dev', { method: 'POST', body: JSON.stringify({ dataUrl }) });
+        return out.url;
+      }
+      const buf = await file.arrayBuffer();
+      const put = await fetch(sign.signedUrl, {
+        method: 'PUT',
+        headers: {
+          'content-type': file.type || 'application/octet-stream',
+          'cache-control': 'max-age=3600',
+          'x-upsert': 'true'
+        },
+        body: buf
+      });
+      if (!put.ok) throw new Error('图片上传失败 (' + put.status + ')');
+      return sign.publicUrl;
+    }
+
+    const DEFAULT_PROMPT_TAGS = [
+      '情侣', '单人', '单女', '单男', '动物萌宠',
+      '双女色色', '单女色色', '闺蜜', '双男', 'BLL', 'LI', 'NovelAI'
+    ];
+
+    function makeThumbSvg(bg, label) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160">
+        <rect width="160" height="160" rx="18" fill="${bg}"/>
+        <circle cx="80" cy="60" r="26" fill="#FFFFFF" opacity="0.92"/>
+        <rect x="34" y="98" width="92" height="32" rx="16" fill="#111111" opacity="0.86"/>
+        <text x="80" y="119" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#FFFFFF">${label}</text>
+      </svg>`;
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    function makeOcrSampleDataUri() {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="720" height="260" viewBox="0 0 720 260">
+        <rect width="720" height="260" fill="#FFFFFF"/>
+        <rect x="20" y="20" width="680" height="220" rx="14" fill="#F8F8FA" stroke="#D1D1D6" stroke-width="2"/>
+        <text x="48" y="80" font-family="sans-serif" font-size="26" font-weight="700" fill="#111111">masterpiece, best quality, 1girl, solo</text>
+        <text x="48" y="135" font-family="sans-serif" font-size="22" fill="#222222">white long hair, twin tails, soft lighting</text>
+        <text x="48" y="185" font-family="sans-serif" font-size="20" fill="#555555">Type: 单女 · 序号 #17</text>
+      </svg>`;
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    const defaultState = {
+      currentUser: null,
+      activeTab: 'files',
+      theme: 'light',
+      thumbSize: 'normal', // 'normal' | 'large'
+      defaultTemplate: 'prompt', // 'prompt' | 'simple'
+      defaultRowTag: '单女',
+      fileScope: 'all',
+      activeDocId: null,
+      customTags: [],
+      docs: []
+    };
+
+    let state = loadState();
+    let authMode = 'login';
+    let codeCountdown = 0;
+    let selectedCell = null;
+    let lightboxTarget = null;
+    let tagPickerTarget = null;
+    let toastTimer = null;
+
+    // 本地只保存界面偏好；账号 / 表格 / 权限数据一律以后端为准
+    function loadState() {
+      let prefs = {};
+      try { prefs = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') || {}; } catch (e) {}
+      return { ...JSON.parse(JSON.stringify(defaultState)), ...prefs, currentUser: null, docs: [] };
+    }
+    function savePrefs() {
+      const p = {
+        theme: state.theme, thumbSize: state.thumbSize,
+        defaultTemplate: state.defaultTemplate, defaultRowTag: state.defaultRowTag,
+        fileScope: state.fileScope, activeTab: state.activeTab,
+        activeDocId: state.activeDocId, customTags: state.customTags || []
+      };
+      try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch (e) {}
+    }
+
+    /* 原有全部 saveState() 调用点保持不变：偏好落本地，文档变更防抖 PUT 到后端 */
+    const dirtyDocIds = new Set();
+    let syncTimer = null, syncInFlight = false;
+    function saveState() {
+      savePrefs();
+      const doc = getActiveDoc();
+      if (doc && authToken) {
+        const role = getUserRoleForDoc(doc);
+        if (role === 'owner' || role === 'admin') dirtyDocIds.add(doc.id);
+      }
+      scheduleFlush();
+    }
+    function scheduleFlush() { clearTimeout(syncTimer); syncTimer = setTimeout(flushDocSync, 500); }
+    async function flushDocSync() {
+      if (!authToken || syncInFlight) return;
+      const ids = Array.from(dirtyDocIds);
+      dirtyDocIds.clear();
+      syncInFlight = true;
+      for (const id of ids) {
+        const doc = state.docs.find(d => d.id === id);
+        if (!doc) continue;
+        const role = getUserRoleForDoc(doc);
+        if (role !== 'owner' && role !== 'admin') continue;
+        try {
+          const r = await API.updateDoc(doc.id, doc);
+          if (r.doc) {
+            doc.updatedAt = r.doc.updatedAt || doc.updatedAt;
+            doc.shareCode = r.doc.shareCode || doc.shareCode;
+          }
+        } catch (e) { console.warn('[自动保存]', e.message); showToast('自动保存失败：' + e.message); }
+      }
+      syncInFlight = false;
+      if (dirtyDocIds.size) scheduleFlush();
+    }
+
+    async function loadDocsFromServer() {
+      const { docs } = await API.listDocs();
+      state.docs = docs || [];
+      // 合并「曾通过分享码打开」的文档，保证刷新后仍然可达
+      for (const id of readJoined()) {
+        if (state.docs.some(d => d.id === id)) continue;
+        try { const { doc } = await API.openDoc(id); state.docs.push(doc); } catch (e) {}
+      }
+      if (!state.docs.some(d => d.id === state.activeDocId)) state.activeDocId = null;
+      if (state.activeTab === 'files') renderHomeFileList();
+      if (state.activeTab === 'share') renderSharePanel();
+      if (state.activeTab === 'settings') renderSettings();
+    }
+
+    async function bootstrap() {
+      bindEvents();
+      authToken = localStorage.getItem(TOKEN_KEY) || '';
+      if (!authToken) {
+        renderAll();
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+        return;
+      }
+      try {
+        const { user } = await API.me();
+        state.currentUser = user;
+        await loadDocsFromServer();
+      } catch (e) {
+        authToken = '';
+        localStorage.removeItem(TOKEN_KEY);
+        state.currentUser = null;
+        state.docs = [];
+        state.activeDocId = null;
+        showToast('登录已过期，请重新登录');
+      }
+      renderAll();
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+
+    function getAllTags() { return Array.from(new Set([...DEFAULT_PROMPT_TAGS, ...(state.customTags || [])])); }
+    function getActiveDoc() { return state.docs.find(d => d.id === state.activeDocId) || null; }
+    function getActiveSheet() {
+      const doc = getActiveDoc();
+      if (!doc) return null;
+      return doc.sheets.find(s => s.id === doc.activeSheetId) || doc.sheets[0];
+    }
+
+    function getUserRoleForDoc(doc) {
+      if (!doc || !state.currentUser) return 'visitor_unapproved';
+      const { email, qq } = state.currentUser;
+      if (doc.ownerEmail === email) return 'owner';
+      if ((doc.admins || []).some(a => a.qq === qq)) return 'admin';
+      const req = (doc.qqRequests || []).find(r => r.qq === qq && r.status === 'approved');
+      if (req) {
+        if (req.grantedPerm === 'view_copy') return 'visitor_copy';
+        if (req.grantedPerm === 'edit') return 'admin';
+        return 'visitor_no_copy';
+      }
+      if (!doc.requireQQApply) {
+        if (doc.defaultVisitorPerm === 'edit') return 'admin';
+        if (doc.defaultVisitorPerm === 'view_copy') return 'visitor_copy';
+        return 'visitor_no_copy';
+      }
+      return 'visitor_unapproved';
+    }
+
+    function canEditDoc() { const r = getUserRoleForDoc(getActiveDoc()); return r === 'owner' || r === 'admin'; }
+    function canCopyDoc() { const r = getUserRoleForDoc(getActiveDoc()); return r !== 'visitor_no_copy' && r !== 'visitor_unapproved'; }
+
+    function showToast(msg) {
+      const el = document.getElementById('toastEl');
+      el.textContent = msg;
+      el.classList.remove('opacity-0'); el.classList.add('opacity-100');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.classList.remove('opacity-100'); el.classList.add('opacity-0'); }, 2200);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function copyToClipboard(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast('已复制内容')).catch(() => fallbackCopy(text));
+      } else { fallbackCopy(text); }
+    }
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); showToast('已复制内容'); } catch (e) { showToast('复制失败'); }
+      document.body.removeChild(ta);
+    }
+
+    // AUTH
+    function isValidQQEmail(email) { return /^[a-zA-Z0-9._-]+@qq\.com$/i.test(email); }
+
+    function setAuthMode(mode) {
+      authMode = mode;
+      document.querySelectorAll('#authModeTrack .seg-item').forEach(el => el.classList.toggle('active', el.dataset.authMode === mode));
+      document.getElementById('authCodeWrap').classList.toggle('hidden', mode === 'login');
+      document.getElementById('authNickWrap').classList.toggle('hidden', mode === 'login');
+      document.getElementById('btnAuthSubmit').textContent = mode === 'login' ? '登录进入' : '验证并注册';
+    }
+
+    async function sendVerificationCode() {
+      const email = document.getElementById('authEmailInput').value.trim().toLowerCase();
+      if (!isValidQQEmail(email)) { showToast('请先输入正确的 @qq.com 邮箱'); return; }
+      if (codeCountdown > 0) return;
+      const btn = document.getElementById('btnSendCode');
+      btn.disabled = true; btn.textContent = '发送中...';
+      try {
+        const r = await API.sendCode(email);
+        const hint = document.getElementById('demoCodeHint');
+        hint.classList.remove('hidden');
+        if (r.devMode) {
+          hint.innerHTML = `开发模式（未配置 SMTP 授权码）：验证码 <b class="select-all">${escapeHtml(r.devCode)}</b> · 线上将真实发信至 ${escapeHtml(email)}`;
+        } else {
+          hint.innerHTML = `验证码已真实发送至 <b>${escapeHtml(email)}</b>，请在 QQ 邮箱查收（10 分钟内有效）`;
+        }
+        showToast(r.devMode ? '开发模式：验证码已生成' : '验证码已发送至您的 QQ 邮箱');
+        codeCountdown = 60;
+        const timer = setInterval(() => {
+          codeCountdown--;
+          if (codeCountdown <= 0) { clearInterval(timer); btn.disabled = false; btn.textContent = '重新获取'; }
+          else { btn.textContent = `${codeCountdown}s`; }
+        }, 1000);
+      } catch (e) {
+        btn.disabled = false; btn.textContent = '获取验证码';
+        showToast(e.message);
+      }
+    }
+
+    async function handleAuthSubmit() {
+      const email = document.getElementById('authEmailInput').value.trim().toLowerCase();
+      const pwd = document.getElementById('authPwdInput').value;
+      if (!isValidQQEmail(email)) { showToast('请输入正确的 @qq.com 邮箱'); return; }
+      if (pwd.length < 6) { showToast('密码至少需要 6 位'); return; }
+      const btn = document.getElementById('btnAuthSubmit');
+      btn.disabled = true;
+      try {
+        if (authMode === 'register') {
+          const code = document.getElementById('authCodeInput').value.trim();
+          if (!/^\d{6}$/.test(code)) { showToast('请输入 6 位邮箱验证码'); return; }
+          const nick = document.getElementById('authNickInput').value.trim() || email.split('@')[0];
+          const r = await API.register({ email, password: pwd, code, nick });
+          await loginUser(r.user, r.token);
+          showToast('注册成功，已为你创建空白工作台');
+        } else {
+          const r = await API.login({ email, password: pwd });
+          await loginUser(r.user, r.token);
+          showToast(`欢迎回来，${r.user.nick}`);
+        }
+      } catch (e) {
+        showToast(e.message);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function loginUser(user, token) {
+      authToken = token;
+      localStorage.setItem(TOKEN_KEY, token);
+      state.currentUser = { email: user.email, qq: user.qq, nick: user.nick };
+      state.activeTab = 'files';
+      state.activeDocId = null;
+      state.docs = [];
+      dirtyDocIds.clear();
+      savePrefs();
+      renderAll();
+      try { await loadDocsFromServer(); } catch (e) { showToast('读取表格失败：' + e.message); }
+    }
+
+
+    function applyThemeAndPrefs() {
+      document.documentElement.setAttribute('data-theme', state.theme === 'dark' ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-thumb', state.thumbSize === 'large' ? 'large' : 'normal');
+      document.querySelectorAll('#themeSegTrack .seg-item').forEach(el => el.classList.toggle('active', el.dataset.themeVal === state.theme));
+      document.querySelectorAll('#thumbSizeTrack .seg-item').forEach(el => el.classList.toggle('active', el.dataset.thumb === (state.thumbSize || 'normal')));
+    }
+
+    function renderSettings() {
+      applyThemeAndPrefs();
+      if (state.currentUser) {
+        document.getElementById('userAvatarBadge').textContent = (state.currentUser.nick || 'Q')[0];
+        document.getElementById('userDisplayNick').textContent = `${state.currentUser.nick} (QQ: ${state.currentUser.qq})`;
+        document.getElementById('userDisplayEmail').textContent = state.currentUser.email;
+      }
+
+      const allTags = getAllTags();
+
+      // Tag manager list
+      const tagBox = document.getElementById('settingsTagList');
+      tagBox.innerHTML = allTags.map(t => {
+        const isCustom = (state.customTags || []).includes(t);
+        return `<span class="tag-pill">${escapeHtml(t)}${isCustom ? `<button data-del-tag="${escapeHtml(t)}" class="ml-1 text-red-500 font-bold">×</button>` : ''}</span>`;
+      }).join('');
+      tagBox.querySelectorAll('[data-del-tag]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.customTags = (state.customTags || []).filter(x => x !== btn.dataset.delTag);
+          saveState(); renderSettings(); showToast('已删除自定义标签');
+        });
+      });
+
+      // Storage stats
+      let totalRows = 0, totalImgs = 0;
+      state.docs.forEach(d => d.sheets.forEach(s => {
+        totalRows += s.rows.length;
+        s.rows.forEach(r => r.cells.forEach(c => { if (c && typeof c === 'object' && c.type === 'img') totalImgs++; }));
+      }));
+      document.getElementById('storageStatsText').textContent = `共 ${state.docs.length} 个表格 · ${totalRows} 条词条 · ${totalImgs} 张图片`;
+    }
+
+    function renderWatermark() {
+      const wm = document.getElementById('watermarkOverlay');
+      const doc = getActiveDoc();
+      const role = getUserRoleForDoc(doc);
+      const isVisitor = doc && state.activeTab === 'sheet' && (role === 'visitor_no_copy' || role === 'visitor_copy');
+      if (doc && doc.enableWatermark && isVisitor) {
+        wm.classList.remove('hidden');
+        const qq = state.currentUser ? state.currentUser.qq : '';
+        wm.innerHTML = Array.from({ length: 12 }).map(() => `<div class="text-[13px] font-semibold tracking-widest whitespace-nowrap">QQ ${qq} · 授权查阅</div>`).join('');
+      } else { wm.classList.add('hidden'); }
+    }
+
+    // HOME FILE LIST
+    function renderHomeFileList() {
+      if (state.currentUser) {
+        document.getElementById('homeAvatarBadge').textContent = (state.currentUser.nick || 'Q')[0];
+        document.getElementById('homeUserNick').textContent = state.currentUser.nick;
+      }
+
+      const q = document.getElementById('fileSearchInput').value.trim().toLowerCase();
+      const myEmail = state.currentUser ? state.currentUser.email : '';
+      const myQQ = state.currentUser ? state.currentUser.qq : '';
+
+      const visibleDocs = state.docs.filter(d => {
+        const isMine = d.ownerEmail === myEmail;
+        const isAdmin = !isMine && (d.admins || []).some(a => a.qq === myQQ);
+        const isViewer = !isMine && !isAdmin && ((d.qqRequests || []).some(r => r.qq === myQQ) || readJoined().includes(d.id));
+        return isMine || isAdmin || isViewer;
+      });
+
+      const filtered = visibleDocs.filter(d => {
+        const isMine = d.ownerEmail === myEmail;
+        const isAdmin = !isMine && (d.admins || []).some(a => a.qq === myQQ);
+        const isViewer = !isMine && !isAdmin;
+        if (state.fileScope === 'mine' && !isMine) return false;
+        if (state.fileScope === 'admin' && !isAdmin) return false;
+        if (state.fileScope === 'viewer' && !isViewer) return false;
+        if (q && !d.title.toLowerCase().includes(q) && !(d.ownerNick || '').toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const box = document.getElementById('homeFileListContainer');
+      if (filtered.length === 0) {
+        box.innerHTML = `<div class="py-12 px-4 text-center"><p class="text-[13px] font-medium" style="color: var(--text-secondary);">暂无表格文件，点击右上角「新建表格」即可创建属于你的词库表</p></div>`;
+        return;
+      }
+
+      box.innerHTML = filtered.map(d => {
+        const isMine = d.ownerEmail === myEmail;
+        const isAdmin = !isMine && (d.admins || []).some(a => a.qq === myQQ);
+        const roleTag = isMine ? '我创建的 (主人)' : isAdmin ? `${escapeHtml(d.ownerNick)} · 我管理的` : `${escapeHtml(d.ownerNick)} · 仅查看`;
+        const totalRows = d.sheets.reduce((sum, s) => sum + s.rows.length, 0);
+        return `
+          <div data-open-file="${d.id}" class="flex items-center justify-between gap-3 px-4 py-3.5 cursor-pointer hover:opacity-80 transition">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style="background-color: var(--accent-solid); color: var(--accent-solid-text);">
+                <i data-lucide="sheet" class="w-4 h-4"></i>
+              </div>
+              <div class="min-w-0">
+                <p class="text-[14.5px] font-medium truncate">${escapeHtml(d.title)}</p>
+                <p class="text-[11.5px] mt-0.5 flex items-center gap-1.5" style="color: var(--text-muted);">
+                  <span>${roleTag}</span><span>·</span><span>${totalRows} 条</span><span>·</span><span>${d.updatedAt || '刚刚'}</span>
+                </p>
+              </div>
+            </div>
+            <i data-lucide="chevron-right" class="w-4 h-4 shrink-0" style="color: var(--text-muted);"></i>
+          </div>`;
+      }).join('');
+
+      box.querySelectorAll('[data-open-file]').forEach(row => {
+        row.addEventListener('click', () => { state.activeDocId = row.dataset.openFile; selectedCell = null; switchTab('sheet'); });
+      });
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    async function createNewSpreadsheetFile() {
+      const user = state.currentUser;
+      if (!user) return;
+      const sheetId = 's-' + Date.now();
+      const isPromptTpl = (state.defaultTemplate || 'prompt') === 'prompt';
+      const cols = isPromptTpl ? ['序号', '关键词预览', '关键词', '补偿词预览', '补偿关键词', '类型'] : ['序号', '预览图', '内容', '类型'];
+      const rowCells = isPromptTpl
+        ? ['1', { type: 'img', src: makeThumbSvg('#EAEAEF', '示例01') }, 'masterpiece, best quality, 1girl, solo', { type: 'img', src: makeThumbSvg('#DCDCE2', '补偿01') }, 'soft lighting', state.defaultRowTag || '单女']
+        : ['1', { type: 'img', src: makeThumbSvg('#EAEAEF', '示例01') }, '点击输入内容...', state.defaultRowTag || '单女'];
+
+      const payload = {
+        title: `AI 写词库 ${state.docs.length + 1}`,
+        activeSheetId: sheetId,
+        sheets: [{ id: sheetId, name: '工作表1', columns: cols, rows: [{ id: 'r-' + Date.now(), cells: rowCells }] }],
+        defaultVisitorPerm: 'view_no_copy', requireQQApply: true, enableWatermark: true,
+        admins: [], qqRequests: []
+      };
+      try {
+        const { doc } = await API.createDoc(payload);
+        state.docs.unshift(doc);
+        state.activeDocId = doc.id;
+        savePrefs();
+        switchTab('sheet');
+        showToast('已创建新词库表（您是主人）');
+      } catch (e) { showToast('新建失败：' + e.message); }
+    }
+
+
+    // TAG PICKER MODAL
+    function openTagPicker(rowId, colIdx, currentVal) {
+      tagPickerTarget = { rowId, colIdx };
+      const container = document.getElementById('presetTagsContainer');
+      container.innerHTML = getAllTags().map(tag => `<button data-pick-tag="${escapeHtml(tag)}" class="tag-pill ${tag === currentVal ? 'active' : ''}">${escapeHtml(tag)}</button>`).join('');
+      container.querySelectorAll('[data-pick-tag]').forEach(btn => btn.addEventListener('click', () => applyPickedTag(btn.dataset.pickTag)));
+      document.getElementById('tagPickerModal').classList.remove('hidden');
+    }
+
+    function applyPickedTag(tagName) {
+      if (!tagPickerTarget) return;
+      const sheet = getActiveSheet();
+      const row = sheet && sheet.rows.find(r => r.id === tagPickerTarget.rowId);
+      if (row) { row.cells[tagPickerTarget.colIdx] = tagName; saveState(); renderSpreadsheet(); showToast(`已设为「${tagName}」`); }
+      document.getElementById('tagPickerModal').classList.add('hidden');
+      tagPickerTarget = null;
+    }
+
+    // SPREADSHEET VIEW
+    function renderSpreadsheet() {
+      const doc = getActiveDoc();
+      if (!doc) { switchTab('files'); return; }
+      const sheet = getActiveSheet();
+      const role = getUserRoleForDoc(doc);
+      const editable = role === 'owner' || role === 'admin';
+      const copyable = role !== 'visitor_no_copy' && role !== 'visitor_unapproved';
+
+      document.getElementById('docTitleInput').value = doc.title;
+      document.getElementById('docTitleInput').readOnly = !editable;
+
+      const roleLabels = {
+        owner: '主人 · 完整权限', admin: '管理员 · 仅改图文',
+        visitor_no_copy: '访客 · 禁复制', visitor_copy: '访客 · 可复制不可改', visitor_unapproved: '访客 · 需主人审核'
+      };
+      document.getElementById('headerRoleText').textContent = roleLabels[role];
+      document.getElementById('btnAddRowTop').classList.toggle('hidden', !editable);
+
+      const gateCard = document.getElementById('visitorGateCard');
+      const docCard = document.getElementById('docCanvasCard');
+      const copyBar = document.getElementById('visitorCopyBar');
+
+      if (role === 'visitor_unapproved') {
+        gateCard.classList.remove('hidden'); docCard.classList.add('hidden');
+        if (state.currentUser) document.getElementById('inputApplyQQ').value = state.currentUser.qq;
+        return;
+      }
+
+      gateCard.classList.add('hidden'); docCard.classList.remove('hidden');
+      copyBar.classList.toggle('hidden', role !== 'visitor_copy');
+      docCard.classList.toggle('no-copy-zone', !copyable);
+
+      const bar = document.getElementById('sheetTabsBar');
+      bar.innerHTML = doc.sheets.map(s => `<button data-sheet-id="${s.id}" class="sheet-tab ${s.id === sheet.id ? 'active' : ''}">${escapeHtml(s.name)}</button>`).join('');
+      bar.querySelectorAll('[data-sheet-id]').forEach(btn => {
+        btn.addEventListener('click', () => { doc.activeSheetId = btn.dataset.sheetId; selectedCell = null; saveState(); renderSpreadsheet(); });
+      });
+      document.getElementById('btnAddSheet').classList.toggle('hidden', !editable);
+
+      const typeSel = document.getElementById('tableTypeFilter');
+      const prevVal = typeSel.value;
+      const typeColIdx = sheet.columns.indexOf('类型');
+      const usedTags = new Set(getAllTags());
+      if (typeColIdx >= 0) sheet.rows.forEach(r => { const v = r.cells[typeColIdx]; if (typeof v === 'string' && v.trim()) usedTags.add(v.trim()); });
+      typeSel.innerHTML = `<option value="all">全部标签</option>` + Array.from(usedTags).map(t => `<option value="type:${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
+      if ([...typeSel.options].some(o => o.value === prevVal)) typeSel.value = prevVal;
+
+      const colLetters = sheet.columns.map((_, i) => String.fromCharCode(65 + i));
+      document.getElementById('sheetThead').innerHTML = `
+        <tr><th class="row-num-cell"></th>${colLetters.map(l => `<th>${l}</th>`).join('')}${editable ? '<th class="w-10"></th>' : ''}</tr>
+        <tr><td class="row-num-cell font-semibold">1</td>${sheet.columns.map(c => `<td class="font-semibold text-[12px] text-center whitespace-nowrap" style="background-color: var(--bg-subtle);">${escapeHtml(c)}</td>`).join('')}${editable ? '<td class="row-num-cell">删</td>' : ''}</tr>
+      `;
+
+      const q = document.getElementById('tableSearchInput').value.trim().toLowerCase();
+      const filterVal = typeSel.value;
+      document.getElementById('btnClearSearch').classList.toggle('hidden', !q);
+
+      const filteredRows = sheet.rows.filter(r => {
+        if (filterVal.startsWith('type:') && typeColIdx >= 0 && (r.cells[typeColIdx] || '').trim() !== filterVal.slice(5)) return false;
+        if (!q) return true;
+        return r.cells.some(c => typeof c === 'string' && c.toLowerCase().includes(q));
+      });
+
+      const tbody = document.getElementById('sheetTbody');
+      tbody.innerHTML = '';
+      document.getElementById('sheetEmptySearch').classList.toggle('hidden', filteredRows.length > 0);
+
+      filteredRows.forEach((row, rIdx) => {
+        const tr = document.createElement('tr');
+        const numTd = document.createElement('td');
+        numTd.className = 'row-num-cell'; numTd.textContent = rIdx + 2;
+        tr.appendChild(numTd);
+
+        sheet.columns.forEach((colName, cIdx) => {
+          const td = document.createElement('td');
+          const cellVal = row.cells[cIdx];
+          if (selectedCell && selectedCell.rowId === row.id && selectedCell.colIdx === cIdx) td.classList.add('cell-selected');
+
+          const isImgCol = (cellVal && typeof cellVal === 'object' && cellVal.type === 'img') || colName.includes('图') || colName.includes('预览');
+          const isTypeCol = colName === '类型';
+
+          if (isImgCol) {
+            td.className += ' img-cell';
+            const src = (cellVal && cellVal.src) ? cellVal.src : makeThumbSvg('#EAEAEF', '点击插图');
+            const img = document.createElement('img');
+            img.src = src; img.alt = colName; img.className = 'img-thumb-box';
+            if (!copyable) img.setAttribute('draggable', 'false');
+            img.addEventListener('click', () => { selectedCell = { rowId: row.id, colIdx: cIdx }; openLightbox(row.id, cIdx, src); });
+            td.appendChild(img);
+          } else if (isTypeCol) {
+            td.className += ' type-cell';
+            const pill = document.createElement('button');
+            pill.className = 'tag-pill';
+            pill.textContent = (typeof cellVal === 'string' && cellVal.trim()) ? cellVal.trim() : '选择标签';
+            if (editable) pill.addEventListener('click', () => openTagPicker(row.id, cIdx, pill.textContent));
+            else pill.addEventListener('click', () => { if (copyable) copyToClipboard(pill.textContent); else showToast('当前表格已开启禁复制保护'); });
+            td.appendChild(pill);
+          } else {
+            td.className += cIdx === 0 ? ' num-cell' : ' text-cell';
+            const div = document.createElement('div');
+            div.className = 'text-[12.5px] leading-snug break-words';
+            div.textContent = cellVal || '';
+            if (editable) {
+              div.contentEditable = 'true';
+              div.addEventListener('focus', () => { selectedCell = { rowId: row.id, colIdx: cIdx }; });
+              div.addEventListener('input', () => { row.cells[cIdx] = div.innerText; saveState(); });
+            } else {
+              let pressTimer = null;
+              td.addEventListener('click', () => {
+                selectedCell = { rowId: row.id, colIdx: cIdx }; renderSpreadsheet();
+                if (copyable && div.textContent.trim()) copyToClipboard(div.textContent.trim());
+                else if (!copyable) showToast('当前表格已开启禁复制保护');
+              });
+              td.addEventListener('touchstart', () => {
+                pressTimer = setTimeout(() => { if (copyable && div.textContent.trim()) copyToClipboard(div.textContent.trim()); }, 450);
+              }, { passive: true });
+              td.addEventListener('touchend', () => clearTimeout(pressTimer));
+            }
+            td.appendChild(div);
+          }
+          tr.appendChild(td);
+        });
+
+        if (editable) {
+          const actTd = document.createElement('td'); actTd.className = 'text-center';
+          const delBtn = document.createElement('button');
+          delBtn.className = 'spring-btn text-[11px] text-red-500 px-1.5 py-0.5'; delBtn.textContent = '删';
+          delBtn.addEventListener('click', () => { sheet.rows = sheet.rows.filter(r => r.id !== row.id); saveState(); renderSpreadsheet(); showToast('已删除该行'); });
+          actTd.appendChild(delBtn); tr.appendChild(actTd);
+        }
+        tbody.appendChild(tr);
+      });
+    }
+
+    function openLightbox(rowId, colIdx, src) {
+      lightboxTarget = { rowId, colIdx };
+      document.getElementById('lightboxImg').src = src;
+      document.getElementById('btnLightboxReplace').classList.toggle('hidden', !canEditDoc());
+      document.getElementById('imgLightbox').classList.remove('hidden');
+    }
+
+    // SHARE PANEL
+    function renderSharePanel() {
+      const doc = getActiveDoc();
+      if (!doc) {
+        document.getElementById('shareLockedNotice').classList.remove('hidden');
+        document.getElementById('shareOwnerPanel').classList.add('hidden');
+        document.getElementById('shareLockedDesc').textContent = '请先在「文件」中打开或新建一个由您创建的表格。';
+        return;
+      }
+      const isOwner = getUserRoleForDoc(doc) === 'owner';
+      document.getElementById('shareLockedNotice').classList.toggle('hidden', isOwner);
+      document.getElementById('shareOwnerPanel').classList.toggle('hidden', !isOwner);
+      document.getElementById('shareDocNameLabel').textContent = doc.title;
+      document.getElementById('shareLinkText').textContent = doc.shareCode || doc.id;
+
+      const pendingCount = (doc.qqRequests || []).filter(r => r.status === 'pending').length;
+      document.getElementById('dockPendingDot').classList.toggle('hidden', pendingCount === 0);
+      document.getElementById('pendingCountBadge').textContent = pendingCount;
+
+      if (!isOwner) {
+        document.getElementById('shareLockedDesc').textContent = '管理员仅可修改表格文字与图片，不可建立管理员或对外分享。';
+        return;
+      }
+
+      document.querySelectorAll('#permPresetTrack .seg-item').forEach(el => el.classList.toggle('active', el.dataset.perm === doc.defaultVisitorPerm));
+      setSwitchVisual('toggleRequireQQ', doc.requireQQApply);
+      setSwitchVisual('toggleWatermark', doc.enableWatermark);
+
+      const adminBox = document.getElementById('adminListContainer');
+      adminBox.innerHTML = doc.admins.length === 0 ? `<p class="text-[12px] py-2" style="color: var(--text-muted);">暂无管理员</p>` : doc.admins.map(adm => `
+        <div class="flex items-center justify-between p-3 rounded-2xl mono-subtle">
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-full flex items-center justify-center text-[12px] font-semibold" style="background-color: var(--accent-solid); color: var(--accent-solid-text);">${(adm.name || '管')[0]}</span>
+            <div><p class="text-[13px] font-medium">${escapeHtml(adm.name)} <span class="text-[11px] font-normal" style="color: var(--text-muted);">QQ: ${escapeHtml(adm.qq)}</span></p><p class="text-[11px]" style="color: var(--text-secondary);">仅可修改表格文字与图片</p></div>
+          </div>
+          <button data-remove-admin="${adm.id}" class="spring-btn mono-pill-btn px-3 py-1 rounded-full text-[11px] text-red-500 font-medium">移除</button>
+        </div>`).join('');
+      adminBox.querySelectorAll('[data-remove-admin]').forEach(btn => {
+        btn.addEventListener('click', () => { doc.admins = doc.admins.filter(a => a.id !== btn.dataset.removeAdmin); saveState(); renderSharePanel(); showToast('已移除管理员'); });
+      });
+
+      const reqBox = document.getElementById('qqRequestsContainer');
+      reqBox.innerHTML = doc.qqRequests.length === 0 ? `<p class="text-[12px] py-2" style="color: var(--text-muted);">暂无访客申请记录</p>` : doc.qqRequests.map(req => {
+        const badge = req.status === 'pending' ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-600">待审核</span>' : req.status === 'rejected' ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-red-500/15 text-red-500">已拒绝</span>' : `<span class="px-2 py-0.5 rounded-full text-[11px] font-medium mono-card !py-0.5 !px-2">${req.grantedPerm === 'view_copy' ? '已通过 · 可复制' : req.grantedPerm === 'admin' ? '已设为管理员' : '已通过 · 禁复制'}</span>`;
+        const btns = req.status === 'pending' ? `
+          <div class="flex flex-wrap gap-1.5 pt-2">
+            <button data-req-act="approve_no_copy" data-id="${req.id}" class="spring-btn mono-solid-btn px-3 py-1 rounded-full text-[11px] font-medium">通过(禁复制)</button>
+            <button data-req-act="approve_copy" data-id="${req.id}" class="spring-btn mono-pill-btn px-3 py-1 rounded-full text-[11px] font-medium">通过(可复制)</button>
+            <button data-req-act="approve_admin" data-id="${req.id}" class="spring-btn mono-pill-btn px-3 py-1 rounded-full text-[11px] font-medium">设为管理员</button>
+            <button data-req-act="reject" data-id="${req.id}" class="spring-btn mono-pill-btn px-3 py-1 rounded-full text-[11px] text-red-500 font-medium">拒绝</button>
+          </div>` : '';
+        return `<div class="p-3.5 rounded-2xl mono-subtle space-y-1"><div class="flex items-center justify-between gap-2"><p class="text-[13px] font-semibold">QQ: ${escapeHtml(req.qq)}</p>${badge}</div><p class="text-[12px]" style="color: var(--text-secondary);">${escapeHtml(req.note || '申请查看')} · ${req.time}</p>${btns}</div>`;
+      }).join('');
+      reqBox.querySelectorAll('[data-req-act]').forEach(btn => btn.addEventListener('click', () => handleRequestAction(btn.dataset.id, btn.dataset.reqAct)));
+    }
+
+    async function handleRequestAction(id, act) {
+      const doc = getActiveDoc(); if (!doc) return;
+      try {
+        const { doc: fresh } = await API.reviewRequest(doc.id, id, act);
+        const i = state.docs.findIndex(d => d.id === doc.id);
+        if (i !== -1) state.docs[i] = fresh;
+        renderSharePanel();
+        const labels = { reject: '已拒绝申请', approve_no_copy: '已通过（禁复制）', approve_copy: '已通过（可复制）', approve_admin: '已设为管理员' };
+        showToast(labels[act] || '审核完成');
+      } catch (e) { showToast('审核失败：' + e.message); }
+    }
+
+
+    function setSwitchVisual(btnId, isOn) {
+      const btn = document.getElementById(btnId); const knob = btn.querySelector('span');
+      if (isOn) { btn.style.backgroundColor = 'var(--accent-solid)'; knob.style.backgroundColor = 'var(--accent-solid-text)'; knob.classList.add('translate-x-5'); knob.classList.remove('translate-x-0'); }
+      else { btn.style.backgroundColor = 'var(--bg-track)'; knob.style.backgroundColor = '#FFFFFF'; knob.classList.remove('translate-x-5'); knob.classList.add('translate-x-0'); }
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      ['files', 'sheet', 'share', 'ocr', 'settings'].forEach(t => document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab));
+      const dockActive = tab === 'sheet' ? 'files' : tab;
+      document.querySelectorAll('.dock-item').forEach(item => item.classList.toggle('active', item.dataset.tab === dockActive));
+      if (tab === 'files') renderHomeFileList();
+      if (tab === 'sheet') renderSpreadsheet();
+      if (tab === 'share') renderSharePanel();
+      if (tab === 'settings') renderSettings();
+      renderWatermark();
+      saveState();
+    }
+
+    // EXPORT & OCR
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime }); const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+      showToast(`已导出 ${filename}`);
+    }
+
+    function exportDoc(format) {
+      const doc = getActiveDoc(); const sheet = getActiveSheet();
+      if (!doc || !sheet) { showToast('请先打开或新建一个表格'); return; }
+      const safeTitle = `${doc.title || '表格'}-${sheet.name}`.replace(/[\\/:*?"<>|]/g, '_');
+      if (format === 'csv') {
+        const lines = [sheet.columns.join(',')];
+        sheet.rows.forEach(r => lines.push(r.cells.map(c => `"${((c && typeof c === 'object' && c.type === 'img') ? '[图片]' : String(c || '')).replace(/"/g, '""')}"`).join(',')));
+        downloadFile(`${safeTitle}.csv`, '\uFEFF' + lines.join('\n'), 'text/csv;charset=utf-8');
+      } else if (format === 'txt') {
+        const lines = [doc.title + ' - ' + sheet.name, sheet.columns.join(' | ')];
+        sheet.rows.forEach(r => lines.push(r.cells.map(c => (c && typeof c === 'object' && c.type === 'img') ? '[图片]' : (c || '')).join(' | ')));
+        downloadFile(`${safeTitle}.txt`, lines.join('\n'), 'text/plain;charset=utf-8');
+      } else if (format === 'html') {
+        const ths = sheet.columns.map(c => `<th>${escapeHtml(c)}</th>`).join('');
+        const trs = sheet.rows.map(r => `<tr>${r.cells.map(c => (c && typeof c === 'object' && c.type === 'img') ? `<td><img src="${c.src}" width="64"/></td>` : `<td>${escapeHtml(c || '')}</td>`).join('')}</tr>`).join('');
+        downloadFile(`${safeTitle}.html`, `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>${escapeHtml(safeTitle)}</title><style>body{font-family:sans-serif;padding:24px;}table{border-collapse:collapse;width:100%;}th,td{border:1px solid #ddd;padding:8px;font-size:13px;}</style></head><body><h2>${escapeHtml(doc.title)}</h2><table><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table></body></html>`, 'text/html;charset=utf-8');
+      } else if (format === 'print') { switchTab('sheet'); setTimeout(() => window.print(), 150); }
+    }
+
+    let currentOcrImgSrc = '', isSampleOcr = false;
+    function loadOcrImage(src, sampleFlag = false) {
+      currentOcrImgSrc = src; isSampleOcr = sampleFlag;
+      document.getElementById('ocrPreviewImg').src = src;
+      document.getElementById('ocrPreviewWrap').classList.remove('hidden');
+      document.getElementById('ocrEmptyPrompt').classList.add('hidden');
+    }
+    async function runOcr() {
+      if (!currentOcrImgSrc) { showToast('请先上传或粘贴截图'); return; }
+      const progWrap = document.getElementById('ocrProgressWrap'), progBar = document.getElementById('ocrProgressBar'), progPct = document.getElementById('ocrProgressPct'), statusLbl = document.getElementById('ocrStatusLabel');
+      progWrap.classList.remove('hidden'); progBar.style.width = '20%'; progPct.textContent = '20%'; statusLbl.textContent = '正在识别图片文字...';
+      if (isSampleOcr) {
+        setTimeout(() => { progBar.style.width = '100%'; progPct.textContent = '100%'; statusLbl.textContent = '识别完成'; document.getElementById('ocrResultText').value = 'masterpiece, best quality, 1girl, solo, white long hair, twin tails, soft lighting'; showToast('示例截图识别完成'); }, 400);
+        return;
+      }
+      try {
+        if (typeof Tesseract === 'undefined') throw new Error('OCR 未就绪');
+        const worker = await Tesseract.createWorker('chi_sim+eng', 1, { logger: m => { if (m.status === 'recognizing text') { const p = Math.round((m.progress || 0) * 100); progBar.style.width = `${p}%`; progPct.textContent = `${p}%`; } } });
+        const { data: { text } } = await worker.recognize(currentOcrImgSrc); await worker.terminate();
+        document.getElementById('ocrResultText').value = (text || '').trim() || '未检测到清晰文字'; statusLbl.textContent = '识别完成'; showToast('识别完成');
+      } catch (e) {
+        progBar.style.width = '100%'; progPct.textContent = '100%'; statusLbl.textContent = '离线模式提示';
+        document.getElementById('ocrResultText').value = '当前网络无法加载在线语言包，可直接在此输入文字后填入表格新行。';
+      }
+    }
+
+    function bindEvents() {
+      document.querySelectorAll('#authModeTrack .seg-item').forEach(el => el.addEventListener('click', () => setAuthMode(el.dataset.authMode)));
+      document.getElementById('btnSendCode').addEventListener('click', sendVerificationCode);
+      document.getElementById('btnAuthSubmit').addEventListener('click', handleAuthSubmit);
+      document.getElementById('btnLogout').addEventListener('click', () => {
+        authToken = ''; localStorage.removeItem(TOKEN_KEY);
+        state.currentUser = null; state.docs = []; state.activeDocId = null;
+        dirtyDocIds.clear();
+        renderAll(); showToast('已退出登录');
+      });
+
+      document.querySelectorAll('.dock-item').forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+
+      document.getElementById('fileSearchInput').addEventListener('input', renderHomeFileList);
+      document.getElementById('btnCreateNewFileHome').addEventListener('click', createNewSpreadsheetFile);
+      document.getElementById('btnOpenShareCodeModal').addEventListener('click', () => document.getElementById('joinShareModal').classList.remove('hidden'));
+      document.getElementById('btnCloseJoinModal').addEventListener('click', () => document.getElementById('joinShareModal').classList.add('hidden'));
+      document.getElementById('btnConfirmJoinShare').addEventListener('click', async () => {
+        const code = document.getElementById('inputShareCodeJoin').value.trim();
+        if (!code) { showToast('请输入分享码'); return; }
+        try {
+          const { doc, role } = await API.openDoc(code);
+          const i = state.docs.findIndex(d => d.id === doc.id);
+          if (i === -1) state.docs.unshift(doc); else state.docs[i] = doc;
+          addJoined(doc.id);
+          state.activeDocId = doc.id;
+          selectedCell = null;
+          document.getElementById('joinShareModal').classList.add('hidden');
+          switchTab('sheet');
+          showToast(role === 'visitor_unapproved' ? '已打开表格，请提交 QQ 号申请查看' : '已打开分享表格');
+        } catch (e) { showToast(e.message); }
+      });
+
+      document.querySelectorAll('#fileScopeTabs .sheet-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+          state.fileScope = tab.dataset.scope;
+          document.querySelectorAll('#fileScopeTabs .sheet-tab').forEach(t => t.classList.toggle('active', t === tab));
+          renderHomeFileList();
+        });
+      });
+
+      document.getElementById('btnBackToFiles').addEventListener('click', () => switchTab('files'));
+      document.getElementById('btnQuickShare').addEventListener('click', () => switchTab('share'));
+      document.getElementById('docTitleInput').addEventListener('input', e => { if (canEditDoc() && getActiveDoc()) { getActiveDoc().title = e.target.value; saveState(); } });
+
+      document.getElementById('tableSearchInput').addEventListener('input', renderSpreadsheet);
+      document.getElementById('tableTypeFilter').addEventListener('change', renderSpreadsheet);
+      document.getElementById('btnClearSearch').addEventListener('click', () => { document.getElementById('tableSearchInput').value = ''; renderSpreadsheet(); });
+
+      document.getElementById('btnAddSheet').addEventListener('click', () => {
+        if (!canEditDoc()) return;
+        const doc = getActiveDoc(); const newId = 's-' + Date.now();
+        doc.sheets.push({ id: newId, name: `工作表${doc.sheets.length + 1}`, columns: ['序号', '预览图', '关键词', '类型'], rows: [{ id: 'r-' + Date.now(), cells: ['1', { type: 'img', src: makeThumbSvg('#EAEAEF', '新图') }, '点击输入关键词...', state.defaultRowTag || '单女'] }] });
+        doc.activeSheetId = newId; saveState(); renderSpreadsheet(); showToast('已新增工作表');
+      });
+
+      document.getElementById('btnAddRowTop').addEventListener('click', () => {
+        if (!canEditDoc()) return;
+        const sheet = getActiveSheet(); const nextNum = String(sheet.rows.length + 1);
+        const cells = sheet.columns.map((c, i) => i === 0 ? nextNum : (c.includes('图') || c.includes('预览')) ? { type: 'img', src: makeThumbSvg('#EAEAEF', `#${nextNum}`) } : c === '类型' ? (state.defaultRowTag || '单女') : '');
+        sheet.rows.push({ id: 'r-' + Date.now(), cells }); saveState(); renderSpreadsheet(); showToast('已添加新行');
+      });
+
+      document.getElementById('btnCloseTagModal').addEventListener('click', () => { document.getElementById('tagPickerModal').classList.add('hidden'); tagPickerTarget = null; });
+      document.getElementById('btnAddCustomTag').addEventListener('click', () => {
+        const val = document.getElementById('inputCustomTag').value.trim();
+        if (!val) { showToast('请输入标签名称'); return; }
+        state.customTags = state.customTags || [];
+        if (!state.customTags.includes(val)) state.customTags.push(val);
+        document.getElementById('inputCustomTag').value = '';
+        applyPickedTag(val);
+      });
+
+      document.getElementById('btnLightboxReplace').addEventListener('click', () => { document.getElementById('imgLightbox').classList.add('hidden'); document.getElementById('cellImgInput').click(); });
+      document.getElementById('btnLightboxClose').addEventListener('click', () => document.getElementById('imgLightbox').classList.add('hidden'));
+      document.getElementById('cellImgInput').addEventListener('change', async e => {
+        const f = e.target.files[0]; if (!f) return;
+        e.target.value = '';
+        showToast('正在上传图片...');
+        try {
+          const url = await uploadImage(f);
+          const sheet = getActiveSheet();
+          if (lightboxTarget && sheet) {
+            const row = sheet.rows.find(x => x.id === lightboxTarget.rowId);
+            if (row) row.cells[lightboxTarget.colIdx] = { type: 'img', src: url };
+            lightboxTarget = null;
+          }
+          saveState(); renderSpreadsheet(); showToast('图片已上传并保存');
+        } catch (err) { showToast('图片上传失败：' + err.message); }
+      });
+
+      const docCard = document.getElementById('docCanvasCard');
+      ['copy', 'cut', 'contextmenu'].forEach(evt => docCard.addEventListener(evt, e => { if (!canCopyDoc()) { e.preventDefault(); showToast('当前表格已开启禁复制保护'); } }));
+      document.getElementById('btnCopyAllText').addEventListener('click', () => { const s = getActiveSheet(); if (s) copyToClipboard(s.rows.map(r => r.cells.filter(c => typeof c === 'string').join(' | ')).join('\n')); });
+
+      document.getElementById('btnSubmitQQApply').addEventListener('click', async () => {
+        const qq = document.getElementById('inputApplyQQ').value.trim(), note = document.getElementById('inputApplyNote').value.trim();
+        if (!/^\d{5,12}$/.test(qq)) { showToast('请输入有效的 5-12 位 QQ 号'); return; }
+        const doc = getActiveDoc(); if (!doc) return;
+        try {
+          await API.applyDoc(doc.id, { qq, note: note || '申请查看表格' });
+          const box = document.getElementById('applyStatusBox'); box.classList.remove('hidden');
+          box.innerHTML = `已提交 QQ <b>${escapeHtml(qq)}</b> 的查看申请，请等待表格主人审核通过。`;
+          showToast('已提交 QQ 访问申请');
+        } catch (e) { showToast('提交失败：' + e.message); }
+      });
+
+      document.querySelectorAll('#permPresetTrack .seg-item').forEach(el => el.addEventListener('click', () => { getActiveDoc().defaultVisitorPerm = el.dataset.perm; saveState(); renderSharePanel(); showToast('已更新分享权限'); }));
+      document.getElementById('toggleRequireQQ').addEventListener('click', () => { const d = getActiveDoc(); d.requireQQApply = !d.requireQQApply; saveState(); renderSharePanel(); });
+      document.getElementById('toggleWatermark').addEventListener('click', () => { const d = getActiveDoc(); d.enableWatermark = !d.enableWatermark; saveState(); renderSharePanel(); renderWatermark(); });
+      document.getElementById('btnCopyShareLink').addEventListener('click', () => copyToClipboard(document.getElementById('shareLinkText').textContent));
+      document.getElementById('btnAddAdmin').addEventListener('click', () => {
+        const qq = document.getElementById('inputAdminQQ').value.trim(), name = document.getElementById('inputAdminName').value.trim();
+        if (!/^\d{5,12}$/.test(qq)) { showToast('请输入有效 QQ 号'); return; }
+        getActiveDoc().admins.push({ id: 'adm-' + Date.now(), qq, name: name || '管理员' });
+        document.getElementById('inputAdminQQ').value = ''; document.getElementById('inputAdminName').value = '';
+        saveState(); renderSharePanel(); showToast('已任命管理员');
+      });
+
+      document.getElementById('ocrDropZone').addEventListener('click', e => { if (!e.target.closest('button')) document.getElementById('ocrFileInput').click(); });
+      document.getElementById('btnReuploadOcr').addEventListener('click', () => document.getElementById('ocrFileInput').click());
+      document.getElementById('ocrFileInput').addEventListener('change', async e => {
+        const f = e.target.files[0]; if (!f) return; e.target.value = '';
+        try {
+          showToast('正在上传截图...');
+          const url = await uploadImage(f);
+          loadOcrImage(url, false);
+          showToast('截图已就绪，可开始识别');
+        } catch (err) { showToast('截图上传失败：' + err.message); }
+      });
+      document.getElementById('btnLoadSampleOcr').addEventListener('click', () => { loadOcrImage(makeOcrSampleDataUri(), true); showToast('已载入示例截图'); });
+      document.getElementById('btnRunOcr').addEventListener('click', runOcr);
+      document.getElementById('btnInsertOcrToDoc').addEventListener('click', () => {
+        if (!canEditDoc()) { showToast('当前权限不可修改表格'); return; }
+        const txt = document.getElementById('ocrResultText').value.trim(); if (!txt) { showToast('请先识别或输入文字'); return; }
+        const sheet = getActiveSheet(); if (!sheet) { showToast('请先新建或打开一个表格'); return; }
+        const nextNum = String(sheet.rows.length + 1);
+        const cells = sheet.columns.map((c, i) => i === 0 ? nextNum : (c.includes('图') || c.includes('预览')) ? (currentOcrImgSrc ? { type: 'img', src: currentOcrImgSrc } : '') : (i === 2 || c.includes('关键词')) ? txt : (state.defaultRowTag || '单女'));
+        sheet.rows.push({ id: 'r-' + Date.now(), cells }); saveState(); switchTab('sheet'); showToast('已填入表格新行');
+      });
+      document.getElementById('btnCopyOcrText').addEventListener('click', () => { const t = document.getElementById('ocrResultText').value; if (t) copyToClipboard(t); });
+
+      document.getElementById('btnExportCsv').addEventListener('click', () => exportDoc('csv'));
+      document.getElementById('btnExportHtml').addEventListener('click', () => exportDoc('html'));
+      document.getElementById('btnExportTxt').addEventListener('click', () => exportDoc('txt'));
+      document.getElementById('btnExportPrint').addEventListener('click', () => exportDoc('print'));
+
+      // Settings Events
+      document.querySelectorAll('#themeSegTrack .seg-item').forEach(el => el.addEventListener('click', () => { state.theme = el.dataset.themeVal; saveState(); applyThemeAndPrefs(); }));
+
+      document.querySelectorAll('#thumbSizeTrack .seg-item').forEach(el => el.addEventListener('click', () => { state.thumbSize = el.dataset.thumb; saveState(); applyThemeAndPrefs(); showToast('已更新缩略图尺寸'); }));
+
+      document.getElementById('btnSaveNick').addEventListener('click', async () => {
+        const nick = document.getElementById('inputEditNick').value.trim();
+        if (!nick) { showToast('请输入新昵称'); return; }
+        try {
+          const r = await API.updateNick(nick);
+          if (r.token) { authToken = r.token; localStorage.setItem(TOKEN_KEY, r.token); }
+          state.currentUser.nick = r.user.nick;
+          savePrefs(); renderSettings(); renderHomeFileList();
+          document.getElementById('inputEditNick').value = '';
+          showToast('昵称已更新');
+        } catch (e) { showToast('保存失败：' + e.message); }
+      });
+
+
+
+      document.getElementById('btnSettingsAddTag').addEventListener('click', () => {
+        const val = document.getElementById('inputSettingsNewTag').value.trim();
+        if (!val) { showToast('请输入标签名称'); return; }
+        state.customTags = state.customTags || [];
+        if (!getAllTags().includes(val)) {
+          state.customTags.push(val); saveState(); renderSettings(); showToast(`已添加标签「${val}」`);
+        } else { showToast('该标签已存在'); }
+        document.getElementById('inputSettingsNewTag').value = '';
+      });
+
+      document.getElementById('btnBackupExport').addEventListener('click', () => {
+        const payload = JSON.stringify({ docs: state.docs, customTags: state.customTags }, null, 2);
+        downloadFile(`monosheet-backup-${new Date().toISOString().slice(0, 10)}.json`, payload, 'application/json;charset=utf-8');
+      });
+      document.getElementById('btnBackupImport').addEventListener('click', () => document.getElementById('backupFileInput').click());
+      document.getElementById('backupFileInput').addEventListener('change', async e => {
+        const f = e.target.files[0]; if (!f) return;
+        e.target.value = '';
+        try {
+          const parsed = JSON.parse(await f.text());
+          if (!Array.isArray(parsed.docs)) { showToast('备份文件格式不正确'); return; }
+          if (Array.isArray(parsed.customTags)) { state.customTags = parsed.customTags; savePrefs(); }
+          showToast(`正在恢复 ${parsed.docs.length} 个表格...`);
+          for (const d of parsed.docs) {
+            const { id, ownerEmail, ownerNick, shareCode, qqRequests, ...payload } = d;
+            await API.createDoc({ ...payload, qqRequests: [] });
+          }
+          await loadDocsFromServer();
+          renderSettings(); showToast('备份恢复成功');
+        } catch (err) { showToast('恢复失败：' + err.message); }
+      });
+    }
+
+    function renderAll() {
+      applyThemeAndPrefs();
+      const loggedIn = !!state.currentUser;
+      document.getElementById('authScreen').classList.toggle('hidden', loggedIn);
+      document.getElementById('appShell').classList.toggle('hidden', !loggedIn);
+      if (loggedIn) switchTab(state.activeTab || 'files');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => { bootstrap(); });
+  </script>
+</body>
+</html>
